@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冯·诺依曼结构 - 零食售卖机</title>
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+    
+    body {
+        font-family: 'Microsoft YaHei', sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        overflow-x: hidden;
+    }
+    
+    .main-container {
+        display: flex;
+        min-height: 100vh;
+        max-width: 1600px;
+        margin: 0 auto;
+        background: white;
+        box-shadow: 0 0 50px rgba(0,0,0,0.2);
+    }
+    
+    /* 左侧：顾客和售卖机 - 占用1/3空间 */
+    .customer-machine-area {
+        flex: 1;
+        background: linear-gradient(180deg, #e3f2fd 0%, #f8f9fa 100%);
+        padding: 30px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+        max-width: 33.33%;
+    }
+    
+    /* 右侧：售卖机内部世界 - 占用2/3空间 */
+    .internal-world {
+        flex: 2;
+        background: #f8f9fa;
+        padding: 30px;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    /* 左侧：顾客和售卖机 */
+    .customer-machine-area {
+        flex: 1;
+        background: linear-gradient(180deg, #e3f2fd 0%, #f8f9fa 100%);
+        padding: 30px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+    }
+    
+    .customer-machine-content {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: 0; /* 减小间距，让小人更靠近售卖机 */
+        width: 100%;
+        margin-top: 20px;
+    }
+    
+    .area-title {
+        font-size: 24px;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 30px;
+        text-align: center;
+        border-bottom: 3px solid #2196F3;
+        padding-bottom: 10px;
+        width: 100%;
+    }
+    
+    .customer-container {
+        margin-right: 10px; /* 与售卖机保持适度间距 */
+        text-align: center;
+        flex-shrink: 0;
+        margin-top: 180px; /* 进一步下移以对齐键盘底边 */
+        position: relative; /* 掉落层定位父级 */
+    }
+    
+    .customer {
+        width: 120px;
+        height: 200px;
+        background: #fff;
+        border-radius: 60px 60px 20px 20px;
+        position: relative; /* 置于售卖机上方 */
+        z-index: 2;
+        margin: 0 auto 20px;
+        border: 3px solid #333;
+        transition: all 0.5s ease;
+    }
+    
+    .customer-head {
+        width: 80px;
+        height: 80px;
+        background: #fdbcb4;
+        border-radius: 50%;
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        border: 2px solid #333;
+    }
+    
+    .customer-face {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+    }
+    
+    .eyes {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 10px;
+    }
+    
+    .eye {
+        width: 8px;
+        height: 8px;
+        background: #333;
+        border-radius: 50%;
+    }
+    
+    .mouth {
+        width: 20px;
+        height: 10px;
+        border: 2px solid #333;
+        border-top: none;
+        border-radius: 0 0 20px 20px;
+    }
+    
+    .customer-arm {
+        width: 30px;
+        height: 60px;
+        background: #fdbcb4;
+        position: absolute;
+        top: 100px;
+        border-radius: 15px;
+        border: 2px solid #333;
+        /* 更平滑的抬手过渡 */
+        transition: transform 0.6s cubic-bezier(.25,.8,.25,1);
+        will-change: transform;
+    }
+    
+    .arm-left {
+        left: -15px;
+        transform-origin: top center;
+    }
+    
+    .arm-right {
+        right: -15px;
+        transform-origin: top center;
+        /* 默认下垂：使用元素本身的垂直朝向，不做旋转 */
+        transform: none;
+    }
+    
+    .customer.thinking .arm-right {
+        transform: rotate(-20deg) translateY(-8px);
+    }
+    
+    .customer.inputting .arm-right {
+        /* 动画：抬手(90->0)，轻拍两次，再放回(0->90) */
+        animation: armRaiseTapReturn 1.6s ease-in-out forwards;
+    }
+    
+    @keyframes typing {
+        0%, 100% { transform: rotate(-90deg) translateY(-20px); }
+        50% { transform: rotate(-86deg) translateY(-22px); }
+    }
+
+    /* 抬起 -> 轻拍两次 -> 放回 */
+    @keyframes armRaiseTapReturn {
+        /* 从下垂(默认) → 抬起至水平 → 轻拍两次 → 放回下垂 */
+        0%   { transform: none; }
+        30%  { transform: rotate(-90deg) translateY(-20px); }
+        40%  { transform: rotate(-96deg) translateY(-18px); }
+        50%  { transform: rotate(-90deg) translateY(-20px); }
+        60%  { transform: rotate(-96deg) translateY(-18px); }
+        70%  { transform: rotate(-90deg) translateY(-20px); }
+        100% { transform: none; }
+    }
+    
+    .customer-status {
+        font-size: 16px;
+        font-weight: bold;
+        color: #2196F3;
+        margin-top: 10px;
+        min-height: 20px;
+        /* 移除动画，避免影响布局 */
+    }
+
+    /* 奖励掉落动画（可乐与爆米花） */
+    #fall-layer {
+        position: absolute;
+        top: -60px;
+        left: 0;
+        right: 0;
+        height: 260px;
+        pointer-events: none;
+        z-index: 3;
+    }
+    .fall-item {
+        position: absolute;
+        font-size: 54px; /* 放大约3倍 */
+        filter: drop-shadow(0 2px 2px rgba(0,0,0,.2));
+        animation: fallDown 1.2s ease-in forwards;
+        opacity: 0;
+    }
+    @keyframes fallDown {
+        0% { transform: translateY(-60px) rotate(0deg); opacity: 0; }
+        15% { opacity: 1; }
+        100% { transform: translateY(200px) rotate(20deg); opacity: 1; }
+    }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    
+    .vending-machine {
+        width: 280px;
+        height: 350px;
+        background: linear-gradient(180deg, #8B4513, #A0522D);
+        border-radius: 20px;
+        border: 4px solid #333;
+        position: relative;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        flex-shrink: 0;
+    }
+    
+    .machine-screen {
+        width: 240px;
+        height: 150px;
+        background: #000;
+        color: #0f0;
+        margin: 20px auto;
+        border-radius: 10px;
+        padding: 10px;
+        font-family: monospace;
+        font-size: 12px;
+        overflow: visible;
+        border: 3px solid #333;
+        line-height: 1.4;
+        white-space: pre-line;
+    }
+    
+    .products-display {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        padding: 20px;
+        margin-left: 120px;
+    }
+    
+    .product-slot {
+        background: transparent;
+        border: none;
+        padding: 8px 0;
+        text-align: left;
+        font-size: 14px;
+        font-weight: bold;
+        color: white;
+    }
+    
+    .machine-keypad {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+        padding: 10px;
+        background: #333;
+        border-radius: 10px;
+    }
+    
+    .keypad-btn {
+        width: 25px;
+        height: 25px;
+        background: #666;
+        border: 1px solid #888;
+        border-radius: 3px;
+        color: white;
+        font-size: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    /* 右侧：售卖机内部世界 */
+    .internal-world {
+        flex: 1.2;
+        background: #f8f9fa;
+        padding: 30px;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .internal-grid {
+        display: grid;
+        /* 采用更直观的百分比，避免看起来接近 1:1 */
+        grid-template-columns: 38% 62%;
+        grid-template-rows: 1fr;
+        gap: 20px;
+        flex: 1;
+    }
+    /* 防止子列因内容撑开导致比例失真 */
+    .components-column, .cpu-control-column { min-width: 0; }
+    
+    /* 左侧组件列：输出、存储、输入 */
+    .components-column {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+    
+    /* 右侧CPU和控制区 */
+    .cpu-control-column {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+    
+    .internal-section {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        border: 2px solid #ddd;
+        transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        position: relative;
+    }
+    
+    .internal-section.active {
+        /* 采用与代码高亮一致的绿色系 */
+        border-color: #4caf50;
+        box-shadow: 0 0 20px rgba(76, 175, 80, 0.45);
+        /* 移除transform动画，避免售卖机移动 */
+    }
+    
+    .section-title {
+        font-size: 18px;
+        font-weight: bold;
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        justify-content: space-between;
+    }
+
+    /* 模式切换（C++ / 解释） */
+    .mode-toggle {
+        display: inline-flex;
+        background: #222;
+        border: 1px solid #444;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+    .mode-btn {
+        padding: 4px 10px;
+        font-size: 12px;
+        color: #bbb;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        transition: color .2s ease, background .2s ease;
+    }
+    .mode-btn.active {
+        color: #111;
+        background: #4caf50;
+    }
+    
+    .input-section {
+        background: linear-gradient(180deg, #8B4513, #A0522D);
+        flex: 1;
+    }
+    
+    .memory-section {
+        background: #f5f5f5; /* 浅浅的灰色 */
+        flex: 1;
+    }
+    
+    .output-section {
+        background: linear-gradient(180deg, #8B4513, #A0522D);
+        flex: 1;
+    }
+    
+    .code-section {
+        background: linear-gradient(135deg, #e3f2fd, #f0f8ff);
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+    
+
+    
+
+    
+    /* 输出和输入设备基础样式 - 模仿售卖机风格 */
+    .output-display, .input-display {
+        background: linear-gradient(180deg, #8B4513, #A0522D) !important; /* 售卖机褐色背景，强制应用 */
+        border: 2px solid #333 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 16px !important;
+        font-weight: bold !important;
+        padding: 15px !important;
+        position: relative !important; /* 为内部文字框定位 */
+        font-family: monospace !important;
+        min-height: 80px !important;
+    }
+    
+    /* 输出设备内部文字框样式 - 黑色背景配绿色字，模仿售卖机显示屏 */
+    .output-display::before {
+        content: '';
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        background: #000; /* 售卖机显示屏的黑色背景 */
+        border-radius: 5px;
+        z-index: 1; /* 在文字后面，作为背景 */
+    }
+    
+    /* 输出设备文字样式 */
+    .output-display {
+        color: #0f0; /* 售卖机显示屏的绿色文字 */
+        z-index: 2; /* 确保文字在最上层 */
+        position: relative;
+    }
+    /* 仅输出设备：让显示区域自身透明、无边框，外层卡片承担褐色背景 */
+    .output-section .output-display {
+        background: transparent !important;
+        border: none !important;
+    }
+    
+    /* 输入设备内部文字框样式 - 灰色背景配白色字，模仿售卖机键盘 */
+    .input-display::before {
+        content: '';
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        background: #666; /* 售卖机键盘的灰色背景 */
+        border-radius: 5px;
+        z-index: 1; /* 在文字后面，作为背景 */
+    }
+    
+    /* 输入设备文字样式 */
+    .input-display {
+        color: white; /* 白色文字 */
+        z-index: 2; /* 确保文字在最上层 */
+        position: relative;
+    }
+    /* 仅输入设备：让显示区域自身透明、无边框，外层卡片承担褐色背景 */
+    .input-section .input-display {
+        background: transparent !important;
+        border: none !important;
+    }
+    
+    .memory-variables {
+        display: grid;
+        grid-template-columns: repeat(3, 100px);
+        gap: 12px;
+        align-items: center;
+        justify-content: center;
+        min-height: 70px;
+    }
+    
+    .variable-placeholder {
+        width: 100px;
+        height: 70px;
+        visibility: hidden;
+    }
+    
+    .variable {
+        width: 100px;
+        height: 70px;
+        background: linear-gradient(135deg, #e9ecef, #f8f9fa);
+        border: 3px solid #6c757d;
+        border-radius: 15px;
+        padding: 10px;
+        font-family: 'Microsoft YaHei', sans-serif;
+        font-size: 12px;
+        font-weight: bold;
+        transition: all 0.5s ease;
+        text-align: center;
+        position: relative;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+    }
+    
+    .variable::before {
+        content: attr(data-name);
+        position: absolute;
+        top: -10px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #6c757d;
+        color: white;
+        padding: 3px 10px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: bold;
+        white-space: nowrap;
+    }
+    
+    .variable .value {
+        font-size: 18px;
+        font-weight: bold;
+        color: #333;
+        margin-top: 2px;
+    }
+    
+    /* 强制覆盖输出和输入设备样式 - 放在最后确保最高优先级 */
+    .output-display, .input-display {
+        background: linear-gradient(180deg, #8B4513, #A0522D) !important;
+        border: 2px solid #333 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 16px !important;
+        font-weight: bold !important;
+        padding: 15px !important;
+        position: relative !important;
+        font-family: monospace !important;
+        min-height: 80px !important;
+        white-space: pre-line !important;
+    }
+    
+    .output-display::before {
+        content: '' !important;
+        position: absolute !important;
+        top: 10px !important;
+        left: 10px !important;
+        right: 10px !important;
+        bottom: 10px !important;
+        background: #000 !important;
+        border-radius: 5px !important;
+        z-index: 0 !important;
+    }
+    
+    .output-display {
+        color: #0f0 !important;
+        position: relative !important;
+    }
+    
+    .input-display::before {
+        content: '' !important;
+        position: absolute !important;
+        top: 10px !important;
+        left: 10px !important;
+        right: 10px !important;
+        bottom: 10px !important;
+        background: #666 !important;
+        border-radius: 5px !important;
+        z-index: 0 !important;
+    }
+    
+    .input-display {
+        color: white !important;
+        position: relative !important;
+    }
+
+    /* 确保文字层级在内框之上 */
+    .device-text { position: relative; z-index: 1; }
+    
+    .variable.updated {
+        background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+        border-color: #4caf50;
+        transform: scale(1.05);
+        box-shadow: 0 6px 20px rgba(76, 175, 80, 0.3);
+        animation: variableUpdate 1.2s ease 0s 1 forwards; /* 只播放一次 */
+    }
+    
+    @keyframes variableUpdate {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.05); background: #c8e6c9; }
+        100% { transform: scale(1); }
+    }
+    
+    .code-editor {
+        background: #1e1e1e;
+        border-radius: 10px;
+        padding: 20px;
+        color: #fff;
+        font-family: 'Courier New', monospace;
+        font-size: 13px;
+        line-height: 1.6;
+        flex: 1;
+        overflow: visible;
+        max-height: none;
+        min-width: 0; /* 防止因内容宽度而撑开父容器 */
+    }
+    
+    .code-line {
+        padding: 8px 12px;
+        margin: 2px 0;
+        border-radius: 6px;
+        border-left: 4px solid transparent;
+        transition: all 0.4s ease;
+        position: relative;
+    }
+    /* 解释模式下保留行首空格缩进，不自动换行；通过 min-width:0 防止区域变宽 */
+    .code-editor.explain-mode .code-line { white-space: pre; }
+    
+    .code-line::before {
+        content: attr(data-line);
+        position: absolute;
+        left: -30px;
+        color: #666;
+        font-size: 11px;
+        width: 25px;
+        text-align: right;
+    }
+    
+    .code-line.current {
+        background: #a5d6a7; /* 更偏绿的浅绿 */
+        border-left-color: #66bb6a; /* 稍深的绿色高亮条 */
+        animation: currentLine 1.5s infinite;
+    }
+    
+    .code-line.executed {
+        background: #2e7d32;
+        border-left-color: #4caf50;
+    }
+    
+    .code-line.waiting {
+        background: #f57c00;
+        border-left-color: #ffeb3b;
+        animation: waitingLine 2s infinite;
+    }
+    
+    @keyframes currentLine {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.8; }
+    }
+    
+    @keyframes waitingLine {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.6; }
+    }
+    
+    .controls {
+        text-align: center;
+        padding: 20px;
+        background: white;
+        border: 2px solid #ddd;
+        border-radius: 12px;
+        margin-top: 0;
+        display: flex;
+        flex-direction: row;
+        justify-content: center;
+        gap: 15px;
+        position: relative;
+    }
+    
+    .controls {
+        text-align: center;
+        padding: 20px;
+        background: white;
+        border: 2px solid #ddd;
+        border-radius: 12px;
+        margin-top: auto;
+        display: flex;
+        flex-direction: row;
+        justify-content: center;
+        gap: 15px;
+    }
+    
+    .control-btn {
+        background: linear-gradient(135deg, #4CAF50, #45a049);
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        margin: 0 5px;
+        border-radius: 25px;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: bold;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+    }
+    
+    .control-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(76, 175, 80, 0.4);
+    }
+    
+    .control-btn:disabled {
+        background: linear-gradient(135deg, #ccc, #bbb);
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+    }
+    
+    .control-btn.reset {
+        background: linear-gradient(135deg, #f44336, #d32f2f);
+        box-shadow: 0 4px 15px rgba(244, 67, 54, 0.3);
+    }
+    
+    .control-btn.reset:hover {
+        box-shadow: 0 6px 20px rgba(244, 67, 54, 0.4);
+    }
+    
+    .status-indicator {
+        background: #e3f2fd;
+        border-left: 4px solid #2196F3;
+        padding: 10px 12px;
+        margin: 10px 0;
+        border-radius: 0 8px 8px 0;
+        font-weight: bold;
+        font-size: 12px;
+        transition: all 0.3s ease;
+    }
+    
+    .status-indicator.processing {
+        background: #fff3e0;
+        border-left-color: #ff9800;
+    }
+    
+    .status-indicator.waiting {
+        background: #fff8e1;
+        border-left-color: #ffc107;
+        animation: pulse 2s infinite;
+    }
+    
+    .status-indicator.complete {
+        background: #e8f5e8;
+        border-left-color: #4caf50;
+    }
+    
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.7; }
+    }
+</style>
+</head>
+<body>
+<div class="main-container">
+    <!-- 左侧：顾客和售卖机 -->
+    <div class="customer-machine-area">
+        <h2 class="area-title">🏪 顾客和售卖机</h2>
+        
+        <div class="customer-machine-content">
+        <div class="customer-container">
+            <div class="customer" id="customer">
+                <div class="customer-head">
+                    <div class="customer-face">
+                        <div class="eyes">
+                            <div class="eye"></div>
+                            <div class="eye"></div>
+                        </div>
+                        <div class="mouth"></div>
+                    </div>
+                </div>
+                <div class="customer-arm arm-left"></div>
+                <div class="customer-arm arm-right"></div>
+            </div>
+            <div id="fall-layer"></div>
+            <div class="customer-status" id="customer-status">等待程序开始...</div>
+        </div>
+        
+        <div class="vending-machine">
+                <div class="machine-screen" id="machine-display"></div>
+            
+            <div class="products-display">
+                <div class="product-slot">
+                        🥤 可乐 ¥5/瓶
+                </div>
+                <div class="product-slot">
+                        🍿 爆米花 ¥10/桶
+                </div>
+            </div>
+            
+            <div class="machine-keypad">
+                <div class="keypad-btn">1</div>
+                <div class="keypad-btn">2</div>
+                <div class="keypad-btn">3</div>
+                <div class="keypad-btn">4</div>
+                <div class="keypad-btn">5</div>
+                <div class="keypad-btn">6</div>
+                <div class="keypad-btn">7</div>
+                <div class="keypad-btn">8</div>
+                <div class="keypad-btn">9</div>
+                <div class="keypad-btn">✓</div>
+                <div class="keypad-btn">0</div>
+                <div class="keypad-btn">⌨</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 右侧：售卖机内部世界 -->
+    <div class="internal-world">
+        <h2 class="area-title">🖥️ 售卖机内部 (冯·诺依曼结构)</h2>
+        
+        <div class="internal-grid">
+            <!-- 左侧：组件列 -->
+            <div class="components-column">
+                <!-- 输出设备 -->
+                <div class="internal-section output-section" id="output-section">
+                    <div class="section-title">
+                        🖥️ 输出设备 (Output)
+                    </div>
+                    <div class="output-display" id="output-display"></div>
+                </div>
+                
+                <!-- 存储器 -->
+                <div class="internal-section memory-section" id="memory-section">
+                    <div class="section-title">
+                        💾 存储器 (Memory)
+                    </div>
+                    <div class="memory-variables" id="memory-variables">
+                        <div class="variable-placeholder" id="placeholder-coke"></div>
+                        <div class="variable-placeholder" id="placeholder-popcorn"></div>
+                        <div class="variable-placeholder" id="placeholder-money"></div>
+                    </div>
+                </div>
+                
+                <!-- 输入设备 -->
+                <div class="internal-section input-section" id="input-section">
+                    <div class="section-title">
+                        ⌨️ 输入设备 (Input)
+                    </div>
+                    <div class="input-display" id="input-display"></div>
+                </div>
+                
+                <!-- 控制按钮 -->
+                <div class="controls">
+                    <button class="control-btn" onclick="startExecution()" id="start-btn">▶️ 开始执行</button>
+                    <button class="control-btn" onclick="nextStep()" id="next-btn" disabled>⏭️ 下一步</button>
+                    <button class="control-btn reset" onclick="reset()">🔄 重置程序</button>
+                </div>
+            </div>
+            
+            <!-- 右侧：CPU和控制区 -->
+            <div class="cpu-control-column">
+                <!-- 中央处理器 -->
+                <div class="internal-section code-section" id="code-section">
+                    <div class="section-title">
+                        <span>🧠 中央处理器 (CPU) - 程序执行</span>
+                        <div class="mode-toggle" id="mode-toggle">
+                            <button class="mode-btn active" id="btn-mode-cpp" aria-pressed="true">C++</button>
+                            <button class="mode-btn" id="btn-mode-explain" aria-pressed="false">解释</button>
+                        </div>
+                    </div>
+                    <div class="code-editor">
+                        <div class="code-line" data-line="1">#include &lt;iostream&gt;</div>
+                        <div class="code-line" data-line="2">using namespace std;</div>
+
+                        <div class="code-line" data-line="3">int main() {</div>
+                        <div class="code-line" data-line="4">&nbsp;&nbsp;&nbsp;&nbsp;int coke, popcorn, money;</div>
+                        <div class="code-line" data-line="5">&nbsp;&nbsp;&nbsp;&nbsp;cout &lt;&lt; "欢迎使用自动售卖机!\n";</div>
+                        <div class="code-line" data-line="6">&nbsp;&nbsp;&nbsp;&nbsp;cout &lt;&lt; "您需要多少瓶可乐？";</div>
+                        <div class="code-line" data-line="7">&nbsp;&nbsp;&nbsp;&nbsp;cin &gt;&gt; coke;</div>
+                        <div class="code-line" data-line="8">&nbsp;&nbsp;&nbsp;&nbsp;cout &lt;&lt; "您需要多少桶爆米花？";</div>
+                        <div class="code-line" data-line="9">&nbsp;&nbsp;&nbsp;&nbsp;cin &gt;&gt; popcorn;</div>
+                        <div class="code-line" data-line="10">&nbsp;&nbsp;&nbsp;&nbsp;money = coke * 5 + popcorn * 10;</div>
+                        <div class="code-line" data-line="11">&nbsp;&nbsp;&nbsp;&nbsp;cout &lt;&lt; "请您支付:" &lt;&lt; money &lt;&lt; "元\n";</div>
+                        <div class="code-line" data-line="12">&nbsp;&nbsp;&nbsp;&nbsp;cout &lt;&lt; "谢谢光临，欢迎再来!";</div>
+                        <div class="code-line" data-line="13">&nbsp;&nbsp;&nbsp;&nbsp;return 0;</div>
+                        <div class="code-line" data-line="14">}</div>
+                    </div>
+                </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentLine = 0;
+    let executionState = {
+        coke: undefined,
+        popcorn: undefined,
+        money: 0,
+        waitingForInput: false,
+        currentVariable: null,
+        isExecuting: false
+    };
+
+    console.log('Script loaded successfully!');
+
+    // 活跃区域高亮
+    function activateSection(sectionId) {
+        document.querySelectorAll('.internal-section').forEach(section => {
+            section.classList.remove('active');
+        });
+        if (sectionId) {
+            document.getElementById(sectionId).classList.add('active');
+        }
+    }
+
+    // 更新各个显示区域
+    function updateDisplay(area, content) {
+        const element = document.getElementById(area);
+        if (!element) return;
+        // 对输入/输出设备，使用内部文本容器以确保在内框之上显示
+        if (area === 'output-display' || area === 'input-display') {
+            element.innerHTML = `<span class="device-text">${content}</span>`;
+        } else {
+            element.innerHTML = content;
+        }
+    }
+
+    function updateStatus(area, content, type = '') {
+        const statusElement = document.getElementById(area + '-status');
+        if (statusElement) {
+            statusElement.textContent = content;
+            statusElement.className = `status-indicator ${type}`;
+        }
+    }
+
+    function createVariable(name, value) {
+        const placeholder = document.getElementById(`placeholder-${name}`);
+        if (placeholder) {
+            const variableElement = document.createElement('div');
+            variableElement.className = 'variable';
+            variableElement.id = `var-${name}`;
+            variableElement.setAttribute('data-name', name);
+            variableElement.innerHTML = `<div class="value">${value}</div>`;
+            
+            // 设置初始状态（透明但保持最终大小和位置）
+            variableElement.style.opacity = '0';
+            
+            // 替换占位符
+            placeholder.parentNode.replaceChild(variableElement, placeholder);
+            
+            // 触发创建动画（只改变透明度，不改变大小和位置）
+            setTimeout(() => {
+                variableElement.style.transition = 'opacity 0.5s ease';
+                variableElement.style.opacity = '1';
+            }, 100);
+        }
+    }
+
+    function updateVariable(name, value) {
+        const element = document.getElementById(`var-${name}`);
+        if (element) {
+            const valueElement = element.querySelector('.value');
+            if (valueElement) {
+                valueElement.textContent = value;
+            }
+            element.classList.add('updated');
+            setTimeout(() => element.classList.remove('updated'), 2000);
+        }
+    }
+
+    function updateCustomerStatus(status, className = '') {
+        const customer = document.getElementById('customer');
+        const statusDiv = document.getElementById('customer-status');
+        
+        if (customer) customer.className = `customer ${className}`;
+        if (statusDiv) statusDiv.textContent = status;
+    }
+
+    // 自动输入模拟
+    function simulateCustomerInput(variableName) {
+        return new Promise((resolve) => {
+            console.log(`开始模拟输入: ${variableName}`);
+            // 直接进入输入姿势，手臂从90°抬到0°，不经过中间停顿
+            updateCustomerStatus('正在输入...', 'inputting');
+            
+            // 生成随机输入值
+            const randomValue = Math.floor(Math.random() * 5) + 1;
+            console.log(`生成随机值: ${randomValue}`);
+            
+            // 模拟输入延时，让动作更自然
+            setTimeout(() => {
+                // 更新输入区显示 - 始终只显示最新一次输入
+                updateDisplay('input-display', `${randomValue}`);
+                
+                // 更新机器显示屏
+                let currentDisplay = document.getElementById('machine-display').innerHTML;
+                updateDisplay('machine-display', currentDisplay + `\n${randomValue}`);
+                
+                // 保存到变量
+                executionState[variableName] = randomValue;
+                updateVariable(variableName, randomValue);
+                
+                updateCustomerStatus('输入完成', '');
+                
+                resolve(randomValue);
+            }, 1200);
+        });
+    }
+
+    function startExecution() {
+        console.log('开始执行程序');
+        currentLine = 4;
+        executionState.isExecuting = true;
+        document.getElementById('start-btn').disabled = true;
+        document.getElementById('next-btn').disabled = false;
+        
+        updateCustomerStatus('程序开始运行...', '');
+        setTimeout(() => nextStep(), 500);
+    }
+
+    async function nextStep() {
+        console.log(`执行第 ${currentLine} 行`);
+        
+        if (executionState.waitingForInput) {
+            console.log('正在等待输入，跳过');
+            return;
+        }
+
+        // 清除之前的高亮
+        document.querySelectorAll('.code-line').forEach(line => {
+            line.classList.remove('current');
+        });
+
+        if (currentLine > 13) {
+            console.log('程序执行完毕');
+            document.getElementById('next-btn').disabled = true;
+            // 不清除任何区域高亮，保持当前状态
+            updateCustomerStatus('程序执行完毕', '');
+            // 确保程序真正结束，不再执行任何逻辑
+            executionState.isExecuting = false;
+            return;
+        }
+
+        // 高亮当前行
+        const currentLineElement = document.querySelector(`[data-line="${currentLine}"]`);
+        if (currentLineElement) {
+            currentLineElement.classList.add('current');
+            console.log(`高亮第 ${currentLine} 行`);
+        }
+
+        await executeCurrentLine();
+        
+        // 标记当前行为已执行
+        if (currentLineElement && !executionState.waitingForInput) {
+            setTimeout(() => {
+                currentLineElement.classList.remove('current');
+                currentLineElement.classList.add('executed');
+            }, 1000);
+        }
+        
+        // 移动到下一行
+        if (!executionState.waitingForInput) {
+            currentLine++;
+        }
+    }
+
+    async function executeCurrentLine() {
+        console.log(`执行第 ${currentLine} 行的逻辑`);
+        
+        switch(currentLine) {
+            case 3:
+                activateSection('code-section');
+                break;
+                
+            case 4:
+                activateSection('memory-section');
+                createVariable('coke', '?');
+                createVariable('popcorn', '?');
+                createVariable('money', '?');
+                break;
+                
+            case 5:
+                activateSection('output-section');
+                updateDisplay('output-display', '欢迎使用自动售卖机!');
+                updateDisplay('machine-display', '欢迎使用自动售卖机!');
+                break;
+                
+            case 6:
+                activateSection('output-section');
+                updateDisplay('output-display', '您需要多少瓶可乐？');
+                let display6 = document.getElementById('machine-display').innerHTML;
+                                        updateDisplay('machine-display', display6 + '\n您需要多少瓶可乐？');
+                break;
+                
+            case 7:
+                activateSection('input-section');
+                executionState.waitingForInput = true;
+                executionState.currentVariable = 'coke';
+                
+                // 设置当前行为等待状态
+                const line7Element = document.querySelector(`[data-line="7"]`);
+                if (line7Element) {
+                    line7Element.classList.add('waiting');
+                }
+                
+                // 模拟顾客输入
+                const cokeValue = await simulateCustomerInput('coke');
+                console.log(`可乐数量输入完成: ${cokeValue}`);
+                
+                // 清除等待状态
+                executionState.waitingForInput = false;
+                executionState.currentVariable = null;
+                if (line7Element) {
+                    line7Element.classList.remove('waiting');
+                }
+                break;
+                
+            case 8:
+                activateSection('output-section');
+                updateDisplay('output-display', '您需要多少桶爆米花？');
+                let display8 = document.getElementById('machine-display').innerHTML;
+                                        updateDisplay('machine-display', display8 + '\n您需要多少桶爆米花？');
+                break;
+                
+            case 9:
+                activateSection('input-section');
+                executionState.waitingForInput = true;
+                executionState.currentVariable = 'popcorn';
+                
+                // 设置当前行为等待状态
+                const line9Element = document.querySelector(`[data-line="9"]`);
+                if (line9Element) {
+                    line9Element.classList.add('waiting');
+                }
+                
+                // 模拟顾客输入
+                const popcornValue = await simulateCustomerInput('popcorn');
+                console.log(`爆米花数量输入完成: ${popcornValue}`);
+                
+                // 清除等待状态
+                executionState.waitingForInput = false;
+                executionState.currentVariable = null;
+                if (line9Element) {
+                    line9Element.classList.remove('waiting');
+                }
+                break;
+                
+            case 10:
+                activateSection('memory-section');
+                const totalMoney = executionState.coke * 5 + executionState.popcorn * 10;
+                executionState.money = totalMoney;
+                updateVariable('money', totalMoney);
+                break;
+                
+            case 11:
+                activateSection('output-section');
+                const paymentMessage = `请您支付: ${executionState.money}元`;
+                updateDisplay('output-display', paymentMessage);
+                let display11 = document.getElementById('machine-display').innerHTML;
+                updateDisplay('machine-display', display11 + '\n' + paymentMessage);
+                break;
+                
+            case 12:
+                activateSection('output-section');
+                updateDisplay('output-display', '谢谢光临，欢迎再来!');
+                let display12 = document.getElementById('machine-display').innerHTML;
+                updateDisplay('machine-display', display12 + '\n谢谢光临，欢迎再来!');
+                activateSection('code-section');
+                break;
+            case 13:
+                activateSection('code-section');
+                // 这里可以添加return 0的逻辑，比如显示程序结束信息
+                updateCustomerStatus('程序执行完毕');
+                // 触发奖励掉落动画
+                triggerRewardFall();
+                executionState.isExecuting = false;
+                break;
+                
+            default:
+                console.log(`未知的行号: ${currentLine}`);
+                break;
+        }
+    }
+
+    function reset() {
+        console.log('重置程序');
+        
+        // 重置状态
+        currentLine = 0;
+        executionState = {
+            coke: undefined,
+            popcorn: undefined,
+            money: 0,
+            waitingForInput: false,
+            currentVariable: null,
+            isExecuting: false
+        };
+        
+        // 重置按钮状态
+        document.getElementById('start-btn').disabled = false;
+        document.getElementById('next-btn').disabled = true;
+        
+        // 清除代码高亮
+        document.querySelectorAll('.code-line').forEach(line => {
+            line.classList.remove('current', 'executed', 'waiting');
+        });
+        
+        // 重置显示区域
+        updateDisplay('input-display', '');
+        updateDisplay('output-display', '');
+        updateDisplay('machine-display', '');
+        
+        // 重置状态指示器（已隐藏）
+        
+        // 重置变量显示
+        const memoryContainer = document.getElementById('memory-variables');
+        if (memoryContainer) {
+            memoryContainer.innerHTML = `
+                <div class="variable-placeholder" id="placeholder-coke"></div>
+                <div class="variable-placeholder" id="placeholder-popcorn"></div>
+                <div class="variable-placeholder" id="placeholder-money"></div>
+            `;
+        }
+        
+        // 重置顾客状态
+        updateCustomerStatus('等待程序开始...', '');
+        // 清空奖励掉落
+        const fall = document.getElementById('fall-layer');
+        if (fall) fall.innerHTML = '';
+        
+        // 不清除活跃区域，避免不必要的动画
+        
+        console.log('程序重置完成');
+    }
+
+    // 页面加载完成后的初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('页面加载完成，初始化完成');
+        
+        // 设置初始状态
+        updateCustomerStatus('等待程序开始...', '');
+
+        // 记录初始C++代码文本
+        window.cppLines = Array.from(document.querySelectorAll('.code-editor .code-line')).map(el => el.innerHTML);
+
+        // 占位解释文本（与行数一致，保持 data-line 不变）。请稍后提供正式文案
+        window.explainLines = [];
+        const totalLines = document.querySelectorAll('.code-editor .code-line').length;
+        for (let i = 0; i < totalLines; i++) {
+            // 简单占位：保留非代码行的括号行，其他给出说明占位
+            const el = document.querySelectorAll('.code-editor .code-line')[i];
+            const lineNum = el.getAttribute('data-line');
+            let text = el.textContent;
+            let placeholder = text;
+            if (/^#include/.test(text)) placeholder = '包含头文件 iostream（用于输入输出）';
+            else if (/^using namespace/.test(text)) placeholder = '使用标准命名空间，简化 std:: 前缀';
+            else if (/int main\(\) \{/.test(text)) placeholder = '程序入口函数 main() 开始';
+            else if (/\}/.test(text) && i === totalLines - 1) placeholder = '程序结束';
+            else if (/int coke, popcorn, money;/.test(text)) placeholder = '声明变量：可乐数量、爆米花数量、应付金额';
+            else if (/欢迎使用自动售卖机/.test(text)) placeholder = '输出欢迎语';
+            else if (/您需要多少瓶可乐/.test(text)) placeholder = '提示并等待输入可乐数量';
+            else if (/cin .*coke/.test(text)) placeholder = '读取可乐数量到变量 coke';
+            else if (/您需要多少桶爆米花/.test(text)) placeholder = '提示并等待输入爆米花数量';
+            else if (/cin .*popcorn/.test(text)) placeholder = '读取爆米花数量到变量 popcorn';
+            else if (/money =/.test(text)) placeholder = '根据输入计算应付金额 money = 可乐*5 + 爆米花*10';
+            else if (/请您支付/.test(text)) placeholder = '输出应付金额提示';
+            else if (/谢谢光临/.test(text)) placeholder = '输出结束语';
+            else if (/return 0;/.test(text)) placeholder = '返回 0，程序正常结束';
+            window.explainLines.push(placeholder);
+        }
+
+        // 覆盖第3~12行的解释文本（与 data-line 一致，数组索引为 行号-1）
+        window.explainLines[2]  = '程序入口函数 main() 开始 {';
+        window.explainLines[3]  = '    内存准备3个整数盒子，名为coke、popcorn、money。';
+        window.explainLines[4]  = '    显示屏打印出“欢迎使用自动售卖机！”';
+        window.explainLines[5]  = '    显示屏打印出“您需要多少瓶可乐？”';
+        window.explainLines[6]  = '    等待用户键入一个数，装入coke盒中。';
+        window.explainLines[7]  = '    显示屏打印出“您需要多少桶爆米花？”';
+        window.explainLines[8]  = '    等待用户键入一个数，装入popcorn盒中。';
+        window.explainLines[9]  = '    将coke的数据x5+popcorn的数据x10，装入money盒。';
+        window.explainLines[10] = '    显示屏打印出“请您支付…元”，…是money中的数。';
+        window.explainLines[11] = '    显示屏打印出“谢谢光临，欢迎再来！”';
+        window.explainLines[12] = '    返回 0，程序正常结束。';
+        // 第14行前加上闭合大括号
+        window.explainLines[13] = '} 程序结束';
+
+        // 绑定模式切换
+        const btnCpp = document.getElementById('btn-mode-cpp');
+        const btnExplain = document.getElementById('btn-mode-explain');
+        function setMode(mode) {
+            const editor = document.querySelector('.code-editor');
+            const lines = document.querySelectorAll('.code-editor .code-line');
+            if (mode === 'cpp') {
+                btnCpp.classList.add('active');
+                btnCpp.setAttribute('aria-pressed', 'true');
+                btnExplain.classList.remove('active');
+                btnExplain.setAttribute('aria-pressed', 'false');
+                editor && editor.classList.remove('explain-mode');
+                lines.forEach((el, i) => { el.innerHTML = window.cppLines[i]; });
+            } else {
+                btnExplain.classList.add('active');
+                btnExplain.setAttribute('aria-pressed', 'true');
+                btnCpp.classList.remove('active');
+                btnCpp.setAttribute('aria-pressed', 'false');
+                editor && editor.classList.add('explain-mode');
+                lines.forEach((el, i) => { el.textContent = window.explainLines[i] || ''; });
+            }
+        }
+        if (btnCpp && btnExplain) {
+            btnCpp.addEventListener('click', () => setMode('cpp'));
+            btnExplain.addEventListener('click', () => setMode('explain'));
+        }
+
+        // 初始化掉落层
+        const fall = document.getElementById('fall-layer');
+        if (fall) fall.innerHTML = '';
+    });
+
+    // 触发奖励掉落：根据 coke/popcorn 数量生成对应数量的 emoji，从上方掉落
+    function triggerRewardFall() {
+        const fall = document.getElementById('fall-layer');
+        if (!fall) return;
+        fall.innerHTML = '';
+        const countCoke = Number(executionState.coke) || 0;
+        const countPop = Number(executionState.popcorn) || 0;
+        const total = Math.min(countCoke + countPop, 12); // 上限以免太多
+        let created = 0;
+        // 随机在 [0,100%] 宽度生成，逐个延时掉落
+        for (let i = 0; i < countCoke; i++) {
+            createFallItem('🥤', i * 140, i, countCoke + countPop);
+            created++;
+            if (created >= total) break;
+        }
+        for (let j = 0; j < countPop; j++) {
+            createFallItem('🍿', (created + j) * 140, created + j, countCoke + countPop);
+            if (created + j + 1 >= total) break;
+        }
+    }
+
+    function createFallItem(symbol, delayMs, index = 0, total = 1) {
+        const fall = document.getElementById('fall-layer');
+        if (!fall) return;
+        const span = document.createElement('span');
+        span.className = 'fall-item';
+        span.textContent = symbol;
+        // 将元素均匀分布，避免重叠
+        const min = 10, max = 90;
+        const slot = (max - min) / Math.max(total, 1);
+        const left = min + slot * index + slot / 2;
+        span.style.left = left + '%';
+        span.style.animationDelay = (delayMs / 1000).toFixed(2) + 's';
+        fall.appendChild(span);
+        // 不再自动清理；等待用户点击“开始执行”或“重置”时统一清空
+    }
+</script>
+</body>
+</html>
